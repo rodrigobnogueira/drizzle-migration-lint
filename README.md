@@ -61,7 +61,7 @@ Use the GitHub Action — one step, inline PR annotations plus a job-summary tab
     fail-on: warn
 ```
 
-Inputs: `dir`, `dialect`, `since`, `all`, `config`, `format` (default `github`), `fail-on` (default `error`), `version` (default `latest`). Or call it directly:
+Inputs: `dir`, `dialect`, `since`, `all`, `config`, `format` (default `github`), `fail-on` (default `error`), `require-suppression-reason` (default `false`), `version` (default `latest`). Or call it directly:
 
 ```yaml
 - run: npx drizzle-migration-lint check --since origin/${{ github.base_ref }} --fail-on warn
@@ -98,8 +98,15 @@ For **GitHub code scanning**, emit SARIF and upload it:
 | `rename-table` | all | warn |
 | `recreate-cascade-data-loss` | sqlite | warn |
 | `truncate-in-migration` | postgres, mysql | warn |
+| `drop-index` | postgres, mysql, sqlite | warn |
+| `drop-constraint` | postgres, mysql | warn |
+| `drop-type` | postgres | warn |
+| `rename-type` | postgres | warn |
+| `rename-enum-value` | postgres | warn |
+| `update-without-where` | postgres | warn |
+| `delete-without-where` | postgres | warn |
 
-Full rationale and the safe rewrite per rule: [docs/rules.md](docs/rules.md). Postgres is first-class (statement-level analysis via the real Postgres parser, `libpg-query`); sqlite and mysql get the structural (snapshot-diff) rules and are considered experimental.
+Full rationale and the safe rewrite per rule: [docs/rules.md](docs/rules.md). The warn-level rules flag changes that break the application version still running during a rolling deploy; [docs/rules.md](docs/rules.md#expand-and-contract) explains the expand/contract sequence that makes them safe. Postgres is first-class (statement-level analysis via the real Postgres parser, `libpg-query`); sqlite and mysql get the structural (snapshot-diff) rules and are considered experimental.
 
 ## Configuration
 
@@ -110,12 +117,14 @@ Optional `.drizzle-migration-lint.json`:
   "dir": "src/db/migrations",
   "baseline": { "tag": "0042_last_reviewed" },
   "rules": { "truncate-in-migration": "off", "drop-column": "error" },
-  "introspect": { "url": "postgresql://…", "threshold": "16MB" }
+  "introspect": { "url": "postgresql://…", "threshold": "16MB" },
+  "requireSuppressionReason": true
 }
 ```
 
 - `rules` overrides any rule's severity, or turns it `off`.
 - `introspect` opts into live table-size awareness (see below); omit it to stay fully offline.
+- `requireSuppressionReason` makes the reason in a suppression comment mandatory (see below). Off by default; `--require-suppression-reason` turns it on from the command line.
 - `baseline` (written by `drizzle-migration-lint baseline`) marks a migration as reviewed; later `check` runs skip everything up to and including it. Useful when adopting the tool on an existing project — baseline the current tip, then only new migrations are linted. `--all` overrides it.
 
 ## Suppressions
@@ -126,6 +135,13 @@ CREATE INDEX "users_email_idx" ON "users" ("email");
 ```
 
 `disable-file <rule-id>[,<rule-id>] [reason]` is also available. Suppressed findings stay visible in the summary counts.
+
+With `requireSuppressionReason` (or `--require-suppression-reason`), a comment without a reason is not applied: the findings it targets are reported as usual, plus a `suppression-missing-reason` error at the comment that shows the syntax to fix it:
+
+```sql
+-- drizzle-migration-lint:disable-next-statement drop-column the v2.3 release stopped reading it
+ALTER TABLE "users" DROP COLUMN "legacy_name";
+```
 
 ## Table-size awareness (opt-in)
 
@@ -138,7 +154,7 @@ npx drizzle-migration-lint check --db-url "$DATABASE_URL" --size-threshold 16MB
 - **Opt-in and off by default** — without `--db-url` the tool never connects to anything.
 - **Read-only:** one `SELECT` of `pg_total_relation_size` per table. It never writes, and never runs your migrations.
 - Requires the `pg` package (an optional peer): `npm i pg`. If it can't connect, linting continues and a diagnostic notes that size-exemption was skipped.
-- Only the eight **lock/rewrite** Postgres rules are eligible. Data-loss and rolling-deploy findings (drops, renames, truncate, `NOT NULL` without default) are never size-exempted — a small table doesn't make those safe.
+- Only the eight **lock/rewrite** Postgres rules and `update-without-where` are eligible. Data-loss and rolling-deploy findings (drops, renames, truncate, `DELETE` without `WHERE`, `NOT NULL` without default) are never size-exempted — a small table doesn't make those safe.
 - Suppressed findings stay visible (with the table's size noted). Configure via `introspect` in the config file, or `--size-threshold` (default `16MB`).
 
 ## Non-goals

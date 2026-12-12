@@ -1,0 +1,42 @@
+{
+  "legacy": {
+    "findings": [
+      {
+        "rule": "drop-index",
+        "line": 1
+      },
+      {
+        "rule": "drop-constraint",
+        "line": 2
+      },
+      {
+        "rule": "drop-constraint",
+        "line": 3
+      },
+      {
+        "rule": "drop-index",
+        "line": 5
+      }
+    ]
+  },
+  "v1": {
+    "findings": [
+      {
+        "rule": "drop-constraint",
+        "line": 1
+      },
+      {
+        "rule": "drop-constraint",
+        "line": 3
+      },
+      {
+        "rule": "drop-index",
+        "line": 4
+      },
+      {
+        "rule": "drop-index",
+        "line": 5
+      }
+    ]
+  }
+}

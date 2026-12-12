@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { explainRule } from '../../src/explain';
-import { RULE_IDS } from '../../src/rules';
+import { META_RULE_IDS, RULE_IDS } from '../../src/rules';
 import { tempTree } from '../support/tmp';
 
 const REAL_DOC = join(__dirname, '..', '..', 'docs', 'rules.md');
@@ -16,13 +16,19 @@ test('explain returns the docs section for a mid-document rule', () => {
 });
 
 test('explain handles the last rule in the document (no following section)', () => {
-  const text = explainRule('truncate-in-migration', REAL_DOC);
-  assert.match(text, /^## truncate-in-migration/);
-  assert.match(text, /TRUNCATE/);
+  const text = explainRule('suppression-missing-reason', REAL_DOC);
+  assert.match(text, /^## suppression-missing-reason/);
+  assert.match(text, /requireSuppressionReason/);
 });
 
-test('every registered rule has a docs section', () => {
-  for (const rule of RULE_IDS) {
+test('explain stops a rule section at the next one', () => {
+  const text = explainRule('truncate-in-migration', REAL_DOC);
+  assert.match(text, /^## truncate-in-migration/);
+  assert.doesNotMatch(text, /## drop-index/);
+});
+
+test('every registered rule and meta finding id has a docs section', () => {
+  for (const rule of [...RULE_IDS, ...META_RULE_IDS]) {
     assert.doesNotThrow(() => explainRule(rule, REAL_DOC), `missing docs section for ${rule}`);
   }
 });

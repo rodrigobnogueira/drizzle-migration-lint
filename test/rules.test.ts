@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { lint } from '../src/engine';
+import { lint, type LintOptions } from '../src/engine';
 import { readMigrationSet } from '../src/formats';
 import type { ArtifactFormat, Finding } from '../src/types';
 
@@ -43,7 +43,9 @@ for (const caseName of caseNames) {
     }
     test(`fixture ${caseName} [${format}]`, async () => {
       const set = readMigrationSet(join(caseDir, format));
-      const result = await lint(set);
+      // optional engine options for the whole case, e.g. requireSuppressionReason
+      const options: LintOptions = expected.options ?? {};
+      const result = await lint(set, options);
       const expectedFindings: ExpectedFinding[] = expectedForFormat.findings;
       const first = expectedFindings[0];
       const comparedKeys = first

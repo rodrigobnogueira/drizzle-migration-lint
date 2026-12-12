@@ -95,3 +95,62 @@ test('an explicit --config that is missing is a usage error', async () => {
     cleanup();
   }
 });
+
+/** The wipe migration suppresses its TRUNCATE without giving a reason. */
+function reasonlessProject(extra: Record<string, string> = {}) {
+  return project({
+    'drizzle/20240102000000_wipe/migration.sql':
+      '-- drizzle-migration-lint:disable-next-statement truncate-in-migration\nTRUNCATE "users";',
+    ...extra,
+  });
+}
+
+test('--require-suppression-reason turns a reasonless suppression into an error', async () => {
+  const { dir, cleanup } = reasonlessProject();
+  try {
+    const { io, out } = capture(dir);
+    const code = await runCli(['check', '--dir', join(dir, 'drizzle'), '--format', 'json', '--require-suppression-reason'], io);
+    assert.equal(code, EXIT_FINDINGS);
+    const report = JSON.parse(out.join(''));
+    assert.deepEqual(
+      report.findings.map((f: { rule: string; suppressed: boolean }) => [f.rule, f.suppressed]),
+      [
+        ['suppression-missing-reason', false],
+        ['truncate-in-migration', false],
+      ],
+    );
+    assert.match(report.findings[0].suggestion, /disable-next-statement truncate-in-migration <reason>/);
+  } finally {
+    cleanup();
+  }
+});
+
+test('requireSuppressionReason in the config file has the same effect', async () => {
+  const { dir, cleanup } = reasonlessProject({
+    '.drizzle-migration-lint.json': JSON.stringify({ dir: './drizzle', requireSuppressionReason: true }),
+  });
+  try {
+    const { io } = capture(dir);
+    assert.equal(await runCli(['check', '--format', 'json'], io), EXIT_FINDINGS);
+  } finally {
+    cleanup();
+  }
+});
+
+test('without the option, a reasonless suppression still applies', async () => {
+  const { dir, cleanup } = reasonlessProject();
+  try {
+    const { io, out } = capture(dir);
+    const code = await runCli(['check', '--dir', join(dir, 'drizzle'), '--format', 'json', '--fail-on', 'warn'], io);
+    assert.equal(code, EXIT_CLEAN);
+    assert.equal(JSON.parse(out.join('')).summary.suppressed, 1);
+  } finally {
+    cleanup();
+  }
+});
+
+test('explain covers suppression-missing-reason', async () => {
+  const { io, out } = capture(process.cwd());
+  assert.equal(await runCli(['explain', 'suppression-missing-reason'], io), EXIT_CLEAN);
+  assert.match(out.join('\n'), /^## suppression-missing-reason/);
+});

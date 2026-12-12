@@ -1,0 +1,50 @@
+{
+  "legacy": {
+    "findings": [
+      {
+        "rule": "drop-table",
+        "line": 3
+      },
+      {
+        "rule": "drop-table",
+        "line": 4
+      },
+      {
+        "rule": "drop-constraint",
+        "line": 5
+      },
+      {
+        "rule": "drop-constraint",
+        "line": 6
+      },
+      {
+        "rule": "drop-constraint",
+        "line": 7
+      }
+    ]
+  },
+  "v1": {
+    "findings": [
+      {
+        "rule": "drop-constraint",
+        "line": 2
+      },
+      {
+        "rule": "drop-table",
+        "line": 3
+      },
+      {
+        "rule": "drop-table",
+        "line": 4
+      },
+      {
+        "rule": "drop-constraint",
+        "line": 5
+      },
+      {
+        "rule": "drop-constraint",
+        "line": 6
+      }
+    ]
+  }
+}

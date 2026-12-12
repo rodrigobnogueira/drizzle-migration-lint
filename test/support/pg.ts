@@ -1,11 +1,12 @@
 import { loadPgParser } from '../../src/pg/ast';
 import { extractPgStatements } from '../../src/pg/walk';
 import { splitStatements } from '../../src/splitter';
-import type { Migration, MigrationSet, RuleContext, Snapshot } from '../../src/types';
+import type { DiffOp, Migration, MigrationSet, RuleContext, Snapshot } from '../../src/types';
 
 interface PgContextOptions {
   newTables?: string[];
   prevSnapshot?: Snapshot | null;
+  diffOps?: DiffOp[];
 }
 
 /** Builds a RuleContext with real parsed Postgres statements, for exercising
@@ -30,7 +31,7 @@ export async function pgContext(sql: string, options: PgContextOptions = {}): Pr
     migrations: [migration],
     diagnostics: [],
   };
-  return { set, migration, newTables: new Set(options.newTables ?? []), diffOps: [], pgStatements };
+  return { set, migration, newTables: new Set(options.newTables ?? []), diffOps: options.diffOps ?? [], pgStatements };
 }
 
 /** A one-table snapshot carrying column types, for alter-column-type FROM

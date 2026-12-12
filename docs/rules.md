@@ -4,7 +4,26 @@ Every rule message links back to its section here. Anchors are stable API — do
 
 Severity defaults: `error` fails the run (exit 1) under the default `--fail-on error`; `warn` is reported but only fails under `--fail-on warn`. Both can be overridden per rule in `.drizzle-migration-lint.json` (`"rules": { "<id>": "off" | "warn" | "error" }`).
 
-**The new-table exemption applies to every rule:** operations on a table that is *created in the same migration* are always safe (nobody can be reading it yet) and never flagged. This is what reading drizzle-kit's snapshots buys over linting raw SQL.
+**The new-table exemption applies to every rule:** operations on a table that is *created in the same migration* are always safe (nobody can be reading it yet) and never flagged. This is what reading drizzle-kit's snapshots buys over linting raw SQL. Types created in the same migration are exempt the same way.
+
+## Expand and contract
+
+During a rolling deploy, the previous application version keeps serving traffic after the migration has applied. Every migration must therefore work with both the old code and the new code. Changes that remove or rename something cannot, so they are split across releases:
+
+1. **Expand.** Migrate additively: add the new column, table, type value, index or constraint (`NOT VALID` first, validated later). Old code ignores it.
+2. **Deploy code** that writes both the old and the new shape and reads the new shape with a fallback to the old one.
+3. **Backfill** existing rows, in batches, from a script or job, not from inside the migration (see [update-without-where](#update-without-where)).
+4. **Deploy code** that reads and writes only the new shape. Wait until no instance of the old version is running.
+5. **Contract.** In a later migration, drop or rename the old column, table, type, index or constraint.
+
+The warn-level rules ([drop-column](#drop-column), [drop-table](#drop-table), [rename-column](#rename-column), [rename-table](#rename-table), [drop-index](#drop-index), [drop-constraint](#drop-constraint), [drop-type](#drop-type), [rename-type](#rename-type), [rename-enum-value](#rename-enum-value)) flag step 5 operations. When a migration is a reviewed contract step, suppress the finding with a reason that records why it is safe now:
+
+```sql
+-- drizzle-migration-lint:disable-next-statement drop-index unused since the v2.3 release
+DROP INDEX "users_legacy_name_idx";
+```
+
+Set `requireSuppressionReason` to make the reason mandatory (see [suppression-missing-reason](#suppression-missing-reason)).
 
 ---
 
@@ -102,7 +121,7 @@ Severity defaults: `error` fails the run (exit 1) under the default `--fail-on e
 
 **Safe alternative:** put the `ADD VALUE` in its own migration, and don't use the new value (as a default, in an `UPDATE`, etc.) until a later one.
 
-> `RENAME VALUE` is not flagged. Removing an enum value is a different operation: drizzle rebuilds the column type, which surfaces as [alter-column-type](#alter-column-type).
+> `RENAME VALUE` is covered by [rename-enum-value](#rename-enum-value). Removing an enum value is a different operation: drizzle rebuilds the type, which surfaces as [alter-column-type](#alter-column-type) and [drop-type](#drop-type).
 
 ## drop-column
 
@@ -147,3 +166,78 @@ Severity defaults: `error` fails the run (exit 1) under the default `--fail-on e
 **Why:** `TRUNCATE` takes `ACCESS EXCLUSIVE` (postgres) and destroys data as a side effect of schema deployment; on mysql it commits implicitly. Data destruction hiding inside a migrations directory is almost never intended to run against production.
 
 **Safe alternative:** if the truncate is deliberate, move it to an explicit operational script or data task — or suppress with a reason: `-- drizzle-migration-lint:disable-next-statement truncate-in-migration <why>`.
+
+## drop-index
+
+**Flags:** `DROP INDEX` (postgres, mysql, sqlite, warn), including mysql's `ALTER TABLE ... DROP INDEX` for a unique constraint.
+
+**Why:** still-deployed code may rely on the index. A unique index enforces uniqueness the application expects, and `INSERT ... ON CONFLICT (cols)` fails outright once no unique index matches. A non-unique index may be what keeps a frequent query fast; without it the plan can fall back to a sequential scan. On postgres, a plain `DROP INDEX` also takes an `ACCESS EXCLUSIVE` lock on the table: it is brief, but it waits behind any long-running query, and every read and write queues behind it.
+
+**Safe sequence:** deploy code that no longer needs the index everywhere first, then drop it in a later migration. On postgres use `DROP INDEX CONCURRENTLY`, which cannot run inside a transaction: apply it like `CREATE INDEX CONCURRENTLY` (see [create-index-non-concurrently](#create-index-non-concurrently)). `CONCURRENTLY` removes the lock concern, not the rolling-deploy one, so it still warns.
+
+**Does not fire when:** the index's table is new in this migration or dropped by it (when the statement names the table), or on mysql for the index backing a foreign key dropped in the same migration ([drop-constraint](#drop-constraint) reports that one).
+
+## drop-constraint
+
+**Flags:** `ALTER TABLE ... DROP CONSTRAINT` on a pre-existing table (postgres, mysql, warn); on mysql also `DROP FOREIGN KEY`, `DROP CHECK` and `DROP PRIMARY KEY`.
+
+**Why:** a constraint is a guarantee still-deployed code may rely on. Dropping a unique or primary-key constraint lets duplicates in and breaks `ON CONFLICT` targets; dropping a foreign key stops its `ON DELETE` action, leaving orphaned rows the old code does not expect; dropping a `CHECK` lets values in that the old code cannot handle.
+
+**Safe sequence:** deploy code that no longer relies on the constraint everywhere first, then drop it in a later migration. To replace a constraint, add the new one first (`NOT VALID`, then `VALIDATE CONSTRAINT`; see [add-fk-without-not-valid](#add-fk-without-not-valid)) and drop the old one afterwards.
+
+**Does not fire when:** the table is new in this migration, or the migration drops the table itself (drizzle-kit drops a table's foreign keys before the table; [drop-table](#drop-table) reports the table).
+
+## drop-type
+
+**Flags:** `DROP TYPE` of a type not created earlier in the same migration (postgres, warn).
+
+**Why:** still-deployed code or SQL that references the type (casts such as `'x'::status`, functions, raw queries) fails. `DROP TYPE ... CASCADE` also drops every column that uses the type, with its data. drizzle-kit also emits `DROP TYPE` followed by `CREATE TYPE` with the same name to remove an enum value; the message calls that case out, because still-deployed code that writes a removed value fails from then on.
+
+**Safe sequence:** stop using the type, or the removed value, in code and deploy everywhere first, then drop or rebuild it in a later migration.
+
+## rename-type
+
+**Flags:** `ALTER TYPE ... RENAME TO` and `ALTER TYPE ... SET SCHEMA` (postgres, warn).
+
+**Why:** still-deployed code or SQL that names the type by its old name (casts, functions, raw queries) fails. There is no deploy order that works with a bare rename.
+
+**Safe sequence:** keep the old name, or create the new type, move each column to it with the [expand and contract](#expand-and-contract) steps, and drop the old type in a later migration.
+
+## rename-enum-value
+
+**Flags:** `ALTER TYPE ... RENAME VALUE` (postgres, warn).
+
+**Why:** old code writes the old value and new code the new one. After the rename, still-deployed code that writes the old value fails with `invalid input value for enum`, and code that reads the column receives a value it does not know.
+
+**Safe sequence:** add the new value in its own migration (see [add-enum-value](#add-enum-value)), deploy code that writes the new value and accepts both, migrate existing rows in batches, then stop accepting the old value. Leave the old value in the enum, or remove it later once no deployed code uses it.
+
+## update-without-where
+
+**Flags:** a top-level `UPDATE` with no `WHERE` clause on a pre-existing table (postgres, warn). A `WHERE` inside a subquery does not count; data changes inside a `WITH` clause are not inspected.
+
+**Why:** drizzle runs each migration in a transaction, so a whole-table `UPDATE` rewrites every row and holds a lock on each of them until the migration commits; concurrent writes to those rows wait, and the deploy waits on the backfill. On a large table it also generates a burst of WAL and dead tuples.
+
+**Safe alternative:** keep the migration to the schema change and backfill from a script or job, in batches (for example by primary-key range), between the expand and contract steps. If the table is small and the update is intended, suppress with a reason. With opt-in [table-size awareness](../README.md#table-size-awareness-opt-in), findings on tables at or below the size threshold are suppressed. `UPDATE ... WHERE` is not flagged.
+
+## delete-without-where
+
+**Flags:** a top-level `DELETE` with no `WHERE` clause on a pre-existing table (postgres, warn).
+
+**Why:** it removes every row as a side effect of schema deployment, and holds a lock on each row until the migration commits. Like [truncate-in-migration](#truncate-in-migration), data destruction inside a migrations directory is rarely meant to run against production.
+
+**Safe alternative:** add the `WHERE` clause you meant, or move deliberate data removal to an explicit operational script that deletes in batches. If it is intended, suppress with a reason. Size never exempts this rule.
+
+## suppression-missing-reason
+
+**Flags:** a `disable-next-statement` or `disable-file` comment with no reason, when `requireSuppressionReason` is on (all dialects, error). Off by default.
+
+**Why:** a suppression is a reviewed exception. The reason records why the flagged operation is safe in this migration, for example that a contract step follows a release that stopped using the column. With the option on, a reasonless comment is **not applied**: the findings it would have suppressed are reported as usual, and this finding points at the comment.
+
+**Fix:** put the reason after the rule ids:
+
+```sql
+-- drizzle-migration-lint:disable-next-statement drop-column the v2.3 release stopped reading it
+ALTER TABLE "users" DROP COLUMN "legacy_name";
+```
+
+Any text after the rule ids is the reason. A comment without rule ids suppresses every rule, and all of its text is the reason. Enable the option with `"requireSuppressionReason": true` in `.drizzle-migration-lint.json` or with `--require-suppression-reason`. This finding cannot itself be suppressed by a comment. Its severity can be changed in `rules` like any other; setting it to `off` hides the finding, but reasonless comments are still not applied while the option is on.

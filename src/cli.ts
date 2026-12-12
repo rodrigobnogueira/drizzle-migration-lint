@@ -44,6 +44,9 @@ Options:
   --db-url <url>     opt-in: read live Postgres table sizes; lock/rewrite findings
                      on tables at or below --size-threshold are suppressed (needs the pg package)
   --size-threshold <n>  size below which locks are treated as negligible (default 16MB)
+  --require-suppression-reason
+                     a suppression comment without a reason is not applied and is
+                     reported as an error (suppression-missing-reason)
   -h, --help         show this help
   -v, --version      print the version
 
@@ -62,6 +65,7 @@ interface ParsedCli {
   failOn: FailOn;
   dbUrl: string | undefined;
   sizeThreshold: string | undefined;
+  requireSuppressionReason: boolean;
   help: boolean;
   version: boolean;
 }
@@ -110,6 +114,7 @@ function parseCliArgs(argv: string[]): ParsedCli {
         'fail-on': { type: 'string', default: 'error' },
         'db-url': { type: 'string' },
         'size-threshold': { type: 'string' },
+        'require-suppression-reason': { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
       },
@@ -140,6 +145,7 @@ function parseCliArgs(argv: string[]): ParsedCli {
     failOn: parseFailOn(values['fail-on'] as string),
     dbUrl: values['db-url'],
     sizeThreshold: values['size-threshold'],
+    requireSuppressionReason: values['require-suppression-reason'] === true,
     help: values.help === true,
     version: values.version === true,
   };
@@ -196,6 +202,7 @@ async function runCheck(io: CliIo, cli: ParsedCli, config: DmlConfig): Promise<n
     extraDiagnostics: diagnostics,
     tableSizes: sizes,
     sizeThreshold: threshold,
+    requireSuppressionReason: cli.requireSuppressionReason || config.requireSuppressionReason === true,
   });
   const format = cli.format ?? defaultReporter(io.env);
   io.stdout(REPORTERS[format](result));

@@ -1,0 +1,31 @@
+{
+  "options": {
+    "requireSuppressionReason": true
+  },
+  "legacy": {
+    "findings": [
+      {
+        "rule": "suppression-missing-reason",
+        "line": 3
+      },
+      {
+        "rule": "drop-index",
+        "line": 4
+      }
+    ],
+    "suppressed": 1
+  },
+  "v1": {
+    "findings": [
+      {
+        "rule": "suppression-missing-reason",
+        "line": 3
+      },
+      {
+        "rule": "drop-index",
+        "line": 4
+      }
+    ],
+    "suppressed": 1
+  }
+}

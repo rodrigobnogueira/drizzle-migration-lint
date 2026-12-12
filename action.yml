@@ -30,6 +30,10 @@ inputs:
     description: Fail the job on error | warn | none.
     required: false
     default: error
+  require-suppression-reason:
+    description: Report a suppression comment without a reason as an error instead of applying it.
+    required: false
+    default: "false"
   version:
     description: Version of drizzle-migration-lint to run (npm dist-tag or exact version).
     required: false
@@ -48,6 +52,7 @@ runs:
         DML_CONFIG: ${{ inputs.config }}
         DML_FORMAT: ${{ inputs.format }}
         DML_FAIL_ON: ${{ inputs.fail-on }}
+        DML_REQUIRE_REASON: ${{ inputs.require-suppression-reason }}
         DML_VERSION: ${{ inputs.version }}
       run: |
         args=(check)
@@ -56,5 +61,6 @@ runs:
         if [ -n "$DML_SINCE" ]; then args+=(--since "$DML_SINCE"); fi
         if [ "$DML_ALL" = "true" ]; then args+=(--all); fi
         if [ -n "$DML_CONFIG" ]; then args+=(--config "$DML_CONFIG"); fi
+        if [ "$DML_REQUIRE_REASON" = "true" ]; then args+=(--require-suppression-reason); fi
         args+=(--format "$DML_FORMAT" --fail-on "$DML_FAIL_ON")
         npx --yes "drizzle-migration-lint@$DML_VERSION" "${args[@]}"

@@ -1,0 +1,26 @@
+{
+  "legacy": {
+    "findings": [
+      {
+        "rule": "drop-column",
+        "line": 1
+      },
+      {
+        "rule": "drop-type",
+        "line": 2
+      }
+    ]
+  },
+  "v1": {
+    "findings": [
+      {
+        "rule": "drop-column",
+        "line": 1
+      },
+      {
+        "rule": "drop-type",
+        "line": 2
+      }
+    ]
+  }
+}
