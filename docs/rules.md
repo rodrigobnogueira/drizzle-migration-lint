@@ -25,6 +25,27 @@ DROP INDEX "users_legacy_name_idx";
 
 Set `requireSuppressionReason` to make the reason mandatory (see [suppression-missing-reason](#suppression-missing-reason)).
 
+These rules are `warn` because a contract step is sometimes exactly what the migration is for. A team that deploys with rolling updates and wants each contract step reviewed can make them fail the run:
+
+```json
+{
+  "requireSuppressionReason": true,
+  "rules": {
+    "drop-column": "error",
+    "drop-table": "error",
+    "rename-column": "error",
+    "rename-table": "error",
+    "drop-index": "error",
+    "drop-constraint": "error",
+    "drop-type": "error",
+    "rename-type": "error",
+    "rename-enum-value": "error"
+  }
+}
+```
+
+A reviewed contract step then passes with a suppression comment that says why it is safe.
+
 ---
 
 ## create-index-non-concurrently
@@ -193,15 +214,23 @@ Set `requireSuppressionReason` to make the reason mandatory (see [suppression-mi
 
 **Why:** still-deployed code or SQL that references the type (casts such as `'x'::status`, functions, raw queries) fails. `DROP TYPE ... CASCADE` also drops every column that uses the type, with its data. drizzle-kit also emits `DROP TYPE` followed by `CREATE TYPE` with the same name to remove an enum value; the message calls that case out, because still-deployed code that writes a removed value fails from then on.
 
+**How the previous schema used the type** decides what a plain `DROP TYPE` reports, when the migration has a snapshot pair:
+
+- The columns that used it are dropped or retyped in this migration: **nothing**. Postgres refuses a plain `DROP TYPE` while a column still uses it, so those column changes are the breaking part, and [drop-column](#drop-column), [drop-table](#drop-table) or [alter-column-type](#alter-column-type) already report them.
+- No column used it: the finding says so. Only SQL that names the type can break, so if none does, suppress with that as the reason.
+- A column still uses it, or there is no snapshot pair: the general finding.
+
+`CASCADE` and the enum rebuild are always reported.
+
 **Safe sequence:** stop using the type, or the removed value, in code and deploy everywhere first, then drop or rebuild it in a later migration.
 
 ## rename-type
 
 **Flags:** `ALTER TYPE ... RENAME TO` and `ALTER TYPE ... SET SCHEMA` (postgres, warn).
 
-**Why:** still-deployed code or SQL that names the type by its old name (casts, functions, raw queries) fails. There is no deploy order that works with a bare rename.
+**Why:** still-deployed SQL that names the type by its old name (casts, functions, views, triggers, raw queries) fails. There is no deploy order that works with a bare rename. Drizzle's queries do not name a type, except through the AWS Data API driver, which casts each written value to its column type by name; an app that uses another driver and no SQL of its own is unaffected.
 
-**Safe sequence:** keep the old name, or create the new type, move each column to it with the [expand and contract](#expand-and-contract) steps, and drop the old type in a later migration.
+**Safe sequence:** if no raw SQL, function, view or trigger names the old type, suppress with that as the reason. Otherwise keep the old name, or create the new type, move each column to it with the [expand and contract](#expand-and-contract) steps, and drop the old type in a later migration.
 
 ## rename-enum-value
 
@@ -213,7 +242,7 @@ Set `requireSuppressionReason` to make the reason mandatory (see [suppression-mi
 
 ## update-without-where
 
-**Flags:** a top-level `UPDATE` with no `WHERE` clause on a pre-existing table (postgres, warn). A `WHERE` inside a subquery does not count; data changes inside a `WITH` clause are not inspected.
+**Flags:** a top-level `UPDATE` with no `WHERE` clause on a pre-existing table (postgres, mysql, sqlite, warn). A `WHERE` inside a subquery does not count; data changes inside a `WITH` clause are not inspected. On mysql and sqlite the statement text is read with comments, string literals and parenthesised groups skipped, since there is no parser for them; a target that cannot be read is reported as `unknown target`. On sqlite the statement holds the database's write lock, not row locks.
 
 **Why:** drizzle runs each migration in a transaction, so a whole-table `UPDATE` rewrites every row and holds a lock on each of them until the migration commits; concurrent writes to those rows wait, and the deploy waits on the backfill. On a large table it also generates a burst of WAL and dead tuples.
 
@@ -221,7 +250,7 @@ Set `requireSuppressionReason` to make the reason mandatory (see [suppression-mi
 
 ## delete-without-where
 
-**Flags:** a top-level `DELETE` with no `WHERE` clause on a pre-existing table (postgres, warn).
+**Flags:** a top-level `DELETE` with no `WHERE` clause on a pre-existing table (postgres, mysql, sqlite, warn). mysql and sqlite are read from the statement text, as for [update-without-where](#update-without-where).
 
 **Why:** it removes every row as a side effect of schema deployment, and holds a lock on each row until the migration commits. Like [truncate-in-migration](#truncate-in-migration), data destruction inside a migrations directory is rarely meant to run against production.
 

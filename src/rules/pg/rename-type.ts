@@ -3,7 +3,8 @@ import type { Finding, Rule, RuleContext } from '../../types';
 import { createdEarlier, pgFinding, qualifiedNameIdentity, typesCreatedIn } from './support';
 
 const SUGGESTION =
-  'Keep the old name, or create the new type, move each column to it with the expand/contract steps ' +
+  'If no raw SQL, function, view or trigger names the old type, suppress with that as the reason. ' +
+  'Otherwise keep the old name, or create the new type, move each column to it with the expand/contract steps ' +
   '(new column, dual-write, backfill, switch reads), and drop the old type in a later migration.';
 
 interface TypeMove {
@@ -48,8 +49,10 @@ export const renameType: Rule = {
           ctx,
           this.id,
           statement.line,
-          `Renaming type "${move.from}" to "${move.to}" breaks still-deployed code or SQL that names the old type ` +
-            `(casts such as '...'::${move.from}, functions, raw queries).`,
+          `Renaming type "${move.from}" to "${move.to}" breaks still-deployed SQL that names the old type ` +
+            `(casts such as '...'::${move.from}, functions, views, triggers, raw queries). ` +
+            "Drizzle's queries do not name a type, except through the AWS Data API driver, which casts each written " +
+            'value to its column type by name.',
           SUGGESTION,
           { severity: 'warn' },
         ),

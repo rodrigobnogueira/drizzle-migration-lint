@@ -10,7 +10,9 @@ import { dropConstraint } from '../../src/rules/universal/drop-constraint';
 import { dropIndex } from '../../src/rules/universal/drop-index';
 import { splitStatements } from '../../src/splitter';
 import type { Dialect, DiffOp, Migration, MigrationSet, Rule, RuleContext } from '../../src/types';
-import { pgContext } from '../support/pg';
+import { pgContext, snapshotWithColumns } from '../support/pg';
+import { textDmlStatements, topLevelTokens } from '../../src/dml-text';
+import { parseTableRef } from '../../src/identifiers';
 
 async function run(rule: Rule, sql: string, opts?: Parameters<typeof pgContext>[1]) {
   return rule.check(await pgContext(sql, opts));
@@ -205,7 +207,9 @@ test('rename-type warns on ALTER TYPE ... RENAME TO', async () => {
   const findings = await run(renameType, 'ALTER TYPE "public"."status" RENAME TO "state";');
   assert.equal(findings.length, 1);
   assert.equal(findings[0]!.severity, 'warn');
-  assert.match(findings[0]!.message, /Renaming type "status" to "state" breaks still-deployed code/);
+  assert.match(findings[0]!.message, /Renaming type "status" to "state" breaks still-deployed SQL that names the old type/);
+  assert.match(findings[0]!.message, /AWS Data API driver/);
+  assert.match(findings[0]!.suggestion, /^If no raw SQL, function, view or trigger names the old type, suppress/);
   assert.match(findings[0]!.docsUrl, /#rename-type$/);
 });
 
@@ -303,4 +307,117 @@ test('new rules tolerate AST nodes missing optional fields', () => {
   assert.match(renameType.check(syntheticContext('RenameStmt', { renameType: 'OBJECT_TYPE' }))[0]!.message, /type "" to ""/);
   assert.match(renameType.check(syntheticContext('AlterObjectSchemaStmt', { objectType: 'OBJECT_TYPE' }))[0]!.message, /type "" to "\."/);
   assert.match(updateWithoutWhere.check(syntheticContext('UpdateStmt', {}))[0]!.message, /UPDATE on ""/);
+});
+
+
+// ---------- drop-type: how the previous schema used the type ----------
+
+const MOOD_USED = snapshotWithColumns('users', { id: 'serial', mood: 'mood' });
+const MOOD_GONE = snapshotWithColumns('users', { id: 'serial' });
+const MOOD_ARRAY = snapshotWithColumns('users', { id: 'serial', moods: 'mood[]' });
+
+test('drop-type is quiet when the columns that used the type are gone, since their own rules report them', async () => {
+  const sql = 'DROP TYPE "mood";';
+  assert.equal((await run(dropType, sql, { prevSnapshot: MOOD_USED, snapshot: MOOD_GONE })).length, 0);
+  assert.equal((await run(dropType, sql, { prevSnapshot: MOOD_ARRAY, snapshot: MOOD_GONE })).length, 0, 'an array column uses the type too');
+  assert.equal((await run(dropType, 'DROP TYPE "public"."mood";', { prevSnapshot: MOOD_USED, snapshot: MOOD_GONE })).length, 0);
+  assert.equal((await run(dropType, 'DROP TYPE "billing"."mood";', { prevSnapshot: MOOD_USED, snapshot: MOOD_GONE })).length, 0, 'a snapshot names the type without its schema');
+});
+
+test('drop-type says so when no column used the type, and suggests a reasoned suppression', async () => {
+  const findings = await run(dropType, 'DROP TYPE "mood";', { prevSnapshot: MOOD_GONE, snapshot: MOOD_GONE });
+  assert.equal(findings.length, 1);
+  assert.match(findings[0]!.message, /Dropping type "mood", which no column used\. Only SQL that names the type can break/);
+  assert.match(findings[0]!.suggestion, /^If no raw SQL, function, view or trigger names the type any more, suppress/);
+});
+
+test('drop-type keeps the general finding when a column still uses the type or there is no snapshot pair', async () => {
+  for (const options of [{ prevSnapshot: MOOD_USED, snapshot: MOOD_USED }, { prevSnapshot: MOOD_USED }, {}]) {
+    const findings = await run(dropType, 'DROP TYPE "mood";', options);
+    assert.equal(findings.length, 1);
+    assert.match(findings[0]!.message, /^Dropping type "mood" breaks still-deployed code or SQL that still references it\.$/);
+  }
+});
+
+test('drop-type always reports CASCADE and the enum rebuild, whatever the snapshots say', async () => {
+  const gone = { prevSnapshot: MOOD_USED, snapshot: MOOD_GONE };
+  const cascade = await run(dropType, 'DROP TYPE "mood" CASCADE;', gone);
+  assert.equal(cascade.length, 1);
+  assert.match(cascade[0]!.message, /with CASCADE also drops every column and object that uses it, with their data/);
+  const rebuild = await run(dropType, `DROP TYPE "mood";--> statement-breakpoint\nCREATE TYPE "mood" AS ENUM('a');`, gone);
+  assert.equal(rebuild.length, 1);
+  assert.match(rebuild[0]!.message, /enum rebuild/);
+});
+
+// ---------- unbounded UPDATE/DELETE on mysql and sqlite ----------
+
+for (const dialect of ['mysql', 'sqlite'] as const) {
+  test(`update-without-where and delete-without-where read ${dialect} statement text`, () => {
+    const sql = [
+      'UPDATE `users` SET `active` = 1;',
+      'UPDATE users SET active = 0 WHERE id = 3;',
+      'DELETE FROM "logs";',
+      "DELETE FROM logs WHERE note = 'x; WHERE';",
+    ].join('--> statement-breakpoint\n');
+    const ctx = textContext(dialect, sql);
+    const updates = updateWithoutWhere.check(ctx);
+    assert.deepEqual(updates.map((f) => [f.line, f.table]), [[1, 'users']]);
+    assert.match(updates[0]!.message, dialect === 'sqlite' ? /holding the database's write lock/ : /holding a lock on each row/);
+    assert.deepEqual(deleteWithoutWhere.check(ctx).map((f) => [f.line, f.table]), [[3, 'logs']]);
+  });
+
+  test(`unbounded DML on ${dialect} exempts a new table`, () => {
+    const ctx = textContext(dialect, 'UPDATE users SET a = 1;--> statement-breakpoint\nDELETE FROM users;', { newTables: ['users'] });
+    assert.equal(updateWithoutWhere.check(ctx).length + deleteWithoutWhere.check(ctx).length, 0);
+  });
+}
+
+test('only a top-level WHERE bounds a text statement', () => {
+  const flagged = (sql: string) => textDmlStatements({ text: sql, line: 1 }).map((dml) => dml.hasWhere);
+  assert.deepEqual(flagged('UPDATE t SET a = (SELECT b FROM u WHERE u.id = 1)'), [false], 'a WHERE in a subquery does not count');
+  assert.deepEqual(flagged("UPDATE t SET a = 'WHERE'"), [false], 'nor in a string');
+  assert.deepEqual(flagged("UPDATE t SET a = 'it''s' -- WHERE\n"), [false], 'nor in a line comment');
+  assert.deepEqual(flagged('UPDATE t SET a = 1 # WHERE'), [false], 'nor in a mysql hash comment');
+  assert.deepEqual(flagged('UPDATE t SET a = 1 /* WHERE */'), [false], 'nor in a block comment');
+  assert.deepEqual(flagged('UPDATE t SET `where` = 1'), [false], 'nor as a quoted identifier');
+  assert.deepEqual(flagged("UPDATE t SET a = 'x\\' WHERE'"), [false], 'a backslash escapes a quote in a mysql string');
+  assert.deepEqual(flagged('UPDATE t SET a = 1 WHERE b = 2'), [true]);
+  assert.deepEqual(flagged("UPDATE t SET a = 'it''s' WHERE b = 2"), [true], 'a doubled quote does not end the string');
+  assert.deepEqual(flagged('update t set a = 1 where b = 2'), [true], 'keywords are case-insensitive');
+});
+
+test('text DML reads the target through modifiers, schemas, quoting and CTEs', () => {
+  const targets = (sql: string) => textDmlStatements({ text: sql, line: 1 }).map((dml) => [dml.kind, dml.table]);
+  assert.deepEqual(targets('UPDATE LOW_PRIORITY IGNORE `app`.`users` SET a = 1'), [['UPDATE', 'app.users']]);
+  assert.deepEqual(targets('UPDATE OR REPLACE [users] SET a = 1'), [['UPDATE', 'users']]);
+  assert.deepEqual(targets('UPDATE "we""ird" SET a = 1'), [['UPDATE', parseTableRef('"we""ird"')]], 'a doubled quote stays inside the identifier');
+  assert.deepEqual(targets('DELETE LOW_PRIORITY QUICK IGNORE FROM users'), [['DELETE', 'users']]);
+  assert.deepEqual(targets('DELETE t1 FROM t1 JOIN t2 ON t1.id = t2.id'), [['DELETE', 't1']]);
+  assert.deepEqual(targets('WITH old AS (SELECT id FROM users WHERE a = 1) DELETE FROM users'), [['DELETE', 'users']]);
+  assert.deepEqual(targets('UPDATE (SELECT 1) SET a = 1'), [['UPDATE', null]], 'an unreadable target');
+  assert.deepEqual(targets('SELECT 1'), []);
+  assert.deepEqual(targets('WITH x AS (SELECT 1) SELECT * FROM x'), []);
+  assert.deepEqual(targets(';;'), []);
+});
+
+test('several statements between two breakpoints are read one by one, each on its own line', () => {
+  const found = textDmlStatements({ text: 'UPDATE a SET x = 1;\nUPDATE b SET y = 2 WHERE id = 1;\n\nDELETE FROM c', line: 10 });
+  assert.deepEqual(found.map((dml) => [dml.kind, dml.table, dml.hasWhere, dml.line]), [
+    ['UPDATE', 'a', false, 10],
+    ['UPDATE', 'b', true, 11],
+    ['DELETE', 'c', false, 13],
+  ]);
+});
+
+test('an unreadable mysql target is still reported', () => {
+  const findings = updateWithoutWhere.check(textContext('mysql', 'UPDATE (SELECT 1) SET a = 1;'));
+  assert.equal(findings.length, 1);
+  assert.match(findings[0]!.message, /UPDATE on "unknown target"/);
+});
+
+test('the tokenizer survives unterminated quotes, comments and brackets', () => {
+  for (const text of ["UPDATE t SET a = 'open", 'UPDATE t SET a = 1 /* open', 'UPDATE [open', 'UPDATE "open', 'UPDATE t -- open', 'UPDATE t)) SET a = 1']) {
+    assert.ok(Array.isArray(topLevelTokens(text)), text);
+  }
+  assert.deepEqual(topLevelTokens('a.b, c; ?').map((token) => token.kind), ['word', 'dot', 'word', 'comma', 'word', 'semicolon', 'other']);
 });

@@ -103,10 +103,10 @@ For **GitHub code scanning**, emit SARIF and upload it:
 | `drop-type` | postgres | warn |
 | `rename-type` | postgres | warn |
 | `rename-enum-value` | postgres | warn |
-| `update-without-where` | postgres | warn |
-| `delete-without-where` | postgres | warn |
+| `update-without-where` | postgres, mysql, sqlite | warn |
+| `delete-without-where` | postgres, mysql, sqlite | warn |
 
-Full rationale and the safe rewrite per rule: [docs/rules.md](docs/rules.md). The warn-level rules flag changes that break the application version still running during a rolling deploy; [docs/rules.md](docs/rules.md#expand-and-contract) explains the expand/contract sequence that makes them safe. Postgres is first-class (statement-level analysis via the real Postgres parser, `libpg-query`); sqlite and mysql get the structural (snapshot-diff) rules and are considered experimental.
+Full rationale and the safe rewrite per rule: [docs/rules.md](docs/rules.md). The warn-level rules flag changes that break the application version still running during a rolling deploy; [docs/rules.md](docs/rules.md#expand-and-contract) explains the expand/contract sequence that makes them safe. Postgres is first-class: its statements are analysed with the real Postgres parser, `libpg-query`. sqlite and mysql are experimental. They get the snapshot-diff rules (`drop-column`, `drop-table`, the renames) plus the rules that read statement text: `drop-index`, `drop-constraint`, `truncate-in-migration` and the unbounded `UPDATE`/`DELETE` pair. Those read the text with comments, strings and parenthesised groups skipped, not with a parser.
 
 ## Configuration
 

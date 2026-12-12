@@ -6,6 +6,7 @@ import type { DiffOp, Migration, MigrationSet, RuleContext, Snapshot } from '../
 interface PgContextOptions {
   newTables?: string[];
   prevSnapshot?: Snapshot | null;
+  snapshot?: Snapshot | null;
   diffOps?: DiffOp[];
 }
 
@@ -20,7 +21,7 @@ export async function pgContext(sql: string, options: PgContextOptions = {}): Pr
     sqlPath: 'm.sql',
     sql,
     statements: splitStatements(sql),
-    snapshot: null,
+    snapshot: options.snapshot ?? null,
     prevSnapshot: options.prevSnapshot ?? null,
     isFirst: false,
   };
