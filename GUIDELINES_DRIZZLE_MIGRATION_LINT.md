@@ -20,7 +20,9 @@ Two properties define it, and every decision must protect them:
    generic SQL linter (squawk): it knows which tables are new in a migration.
 
 Be honest about scope. Postgres is first-class (real statement-level analysis);
-sqlite and mysql get the structural rules and are experimental. The README's
+sqlite and mysql get the structural rules, plus a few rules that read
+statement text (comments, strings and parenthesised groups skipped), and are
+experimental. The README's
 comparison table (vs squawk, Atlas, `drizzle-kit check`) must stay accurate and
 non-adversarial. Never imply affiliation with the Drizzle team.
 

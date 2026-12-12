@@ -43,7 +43,8 @@ export interface RangeVar {
 
 export interface AlterTableCmd {
   subtype?: string;
-  /** the column name for AT_SetNotNull / AT_AlterColumnType */
+  /** the column name for AT_SetNotNull / AT_AlterColumnType; the constraint
+   * name for AT_DropConstraint */
   name?: string;
   def?: { ColumnDef?: ColumnDef; Constraint?: Constraint };
 }
@@ -68,6 +69,52 @@ export interface AlterEnumStmt {
   newVal?: string;
   /** present ⇔ RENAME VALUE <oldVal> TO <newVal> — absent for a plain ADD VALUE */
   oldVal?: string;
+}
+
+/** One `DROP ...` target: `{ List }` of name segments for an index,
+ * `{ TypeName }` for a type. */
+export interface DropObject {
+  List?: { items?: StringNode[] };
+  TypeName?: { names?: StringNode[] };
+}
+
+export interface DropStmt {
+  objects?: DropObject[];
+  /** `OBJECT_INDEX`, `OBJECT_TYPE`, `OBJECT_TABLE`, ... */
+  removeType?: string;
+  /** `DROP_CASCADE` when CASCADE was given; `DROP_RESTRICT` (or absent) otherwise */
+  behavior?: string;
+  /** present ⇔ DROP INDEX CONCURRENTLY */
+  concurrent?: boolean;
+}
+
+export interface RenameStmt {
+  /** `OBJECT_TYPE` for ALTER TYPE ... RENAME TO */
+  renameType?: string;
+  object?: { List?: { items?: StringNode[] } };
+  newname?: string;
+}
+
+export interface AlterObjectSchemaStmt {
+  /** `OBJECT_TYPE` for ALTER TYPE ... SET SCHEMA */
+  objectType?: string;
+  object?: { List?: { items?: StringNode[] } };
+  newschema?: string;
+}
+
+export interface CreateEnumStmt {
+  typeName?: StringNode[];
+}
+
+export interface CompositeTypeStmt {
+  typevar?: RangeVar;
+}
+
+/** UPDATE and DELETE share the two fields the rules read. */
+export interface DmlStmt {
+  relation?: RangeVar;
+  /** present ⇔ the statement has a WHERE clause */
+  whereClause?: PgExpr;
 }
 
 export interface RawStmt {

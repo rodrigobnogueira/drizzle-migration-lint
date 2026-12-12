@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.6.0 — 2026-12-12
+
+- New warn-level rules for rolling deploys, where the previous application
+  version still runs after the migration has applied:
+  - **`drop-index`** (postgres, mysql, sqlite): old code may rely on the index
+    for uniqueness, `ON CONFLICT` targets or query plans. On postgres the
+    message also notes the `ACCESS EXCLUSIVE` lock of a plain `DROP INDEX`;
+    `DROP INDEX CONCURRENTLY` still warns. On mysql, the index backing a
+    foreign key dropped in the same migration is not reported twice.
+  - **`drop-constraint`** (postgres, mysql): old code may rely on the
+    uniqueness, foreign-key or `CHECK` guarantee. Constraints of a table the
+    same migration drops are not reported (`drop-table` covers them).
+  - **`drop-type`**, **`rename-type`** and **`rename-enum-value`** (postgres).
+    `drop-type` names drizzle-kit's enum rebuild (drop and re-create, used to
+    remove a value) and `DROP TYPE ... CASCADE`. Types created earlier in the
+    same migration are exempt.
+  - **`update-without-where`** and **`delete-without-where`** (postgres, mysql,
+    sqlite): a top-level `UPDATE`/`DELETE` with no `WHERE` clause on a
+    pre-existing table. On mysql and sqlite the statement text is read with
+    comments, strings and parenthesised groups skipped. `update-without-where`
+    is eligible for table-size exemption.
+  - `drop-type` stays quiet on a plain `DROP TYPE` when the columns that used
+    the type are dropped or retyped in the same migration, since their own
+    rules report them, and says so when no column used the type at all.
+  - `rename-type` and `drop-type` say which SQL can break: drizzle's queries
+    do not name a type except through the AWS Data API driver.
+- New option **`requireSuppressionReason`** (config) /
+  **`--require-suppression-reason`** (CLI) / `require-suppression-reason`
+  (Action): a suppression comment without a reason is not applied, and a
+  `suppression-missing-reason` error at the comment shows the syntax to fix it.
+  Off by default.
+- `docs/rules.md` has a new section on the expand/contract sequence, with a
+  config that makes the contract-step rules fail the run.
+- `scripts/fixtures-regen.mjs` orders v1 migration folders by fixture step, so
+  two steps generated within the same second no longer swap order.
+
 ## 0.5.0 — 2026-10-25
 
 - Node 20 is no longer supported: it reached end-of-life on 2026-04-30 and did

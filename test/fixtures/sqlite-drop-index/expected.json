@@ -1,0 +1,18 @@
+{
+  "legacy": {
+    "findings": [
+      {
+        "rule": "drop-index",
+        "line": 1
+      }
+    ]
+  },
+  "v1": {
+    "findings": [
+      {
+        "rule": "drop-index",
+        "line": 1
+      }
+    ]
+  }
+}

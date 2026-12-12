@@ -46,3 +46,52 @@ test('extraDiagnostics from scope are surfaced in the result', async () => {
   });
   assert.ok(result.diagnostics.some((d) => d.code === 'baseline-stale'));
 });
+
+// ---------- requireSuppressionReason ----------
+
+const REASONLESS = '-- drizzle-migration-lint:disable-next-statement truncate-in-migration\nTRUNCATE `users`;';
+const WITH_REASON = '-- drizzle-migration-lint:disable-next-statement truncate-in-migration nightly fixture reset\nTRUNCATE `users`;';
+
+test('requireSuppressionReason: a reasonless suppression is not applied and is reported', async () => {
+  const result = await lint(makeSet([migration('m', REASONLESS)]), { requireSuppressionReason: true });
+  assert.deepEqual(
+    result.findings.map((f) => [f.rule, f.line, f.suppressed]),
+    [
+      ['suppression-missing-reason', 1, false],
+      ['truncate-in-migration', 2, false],
+    ],
+  );
+  assert.equal(result.summary.errors, 1);
+  assert.equal(result.summary.warnings, 1);
+  assert.equal(result.summary.suppressed, 0);
+});
+
+test('requireSuppressionReason: a suppression with a reason still applies', async () => {
+  const result = await lint(makeSet([migration('m', WITH_REASON)]), { requireSuppressionReason: true });
+  assert.equal(result.findings.length, 1);
+  assert.equal(result.findings[0]!.suppressed, true);
+  assert.equal(result.summary.suppressed, 1);
+  assert.equal(result.summary.errors, 0);
+});
+
+test('without requireSuppressionReason, a reasonless suppression still applies', async () => {
+  const result = await lint(makeSet([migration('m', REASONLESS)]));
+  assert.deepEqual(result.findings.map((f) => [f.rule, f.suppressed]), [['truncate-in-migration', true]]);
+});
+
+test('a reasonless disable-file cannot suppress the missing-reason finding itself', async () => {
+  const sql = '-- drizzle-migration-lint:disable-file\nTRUNCATE `users`;';
+  const result = await lint(makeSet([migration('m', sql)]), { requireSuppressionReason: true });
+  assert.deepEqual(result.findings.map((f) => [f.rule, f.suppressed]), [
+    ['suppression-missing-reason', false],
+    ['truncate-in-migration', false],
+  ]);
+});
+
+test('the missing-reason finding honours severity overrides', async () => {
+  const result = await lint(makeSet([migration('m', REASONLESS)]), {
+    requireSuppressionReason: true,
+    severityOverrides: { 'suppression-missing-reason': 'warn' },
+  });
+  assert.equal(result.findings.find((f) => f.rule === 'suppression-missing-reason')!.severity, 'warn');
+});

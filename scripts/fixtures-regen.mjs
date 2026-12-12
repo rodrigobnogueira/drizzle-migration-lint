@@ -115,11 +115,15 @@ function normalizeLegacyOut(outDir) {
   }
 }
 
-function normalizeV1Out(outDir) {
+/** v1 folder names carry a one-second timestamp, so two steps generated in
+ * the same second sort by their name suffix instead of generation order.
+ * Order folders by the fixture's step list (the suffix is the step name). */
+function normalizeV1Out(outDir, stepNames) {
+  const stepIndex = (name) => stepNames.indexOf(name.slice(15));
   const folders = readdirSync(outDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && /^\d{14}_/.test(entry.name))
     .map((entry) => entry.name)
-    .sort();
+    .sort((a, b) => stepIndex(a) - stepIndex(b) || a.localeCompare(b));
   const idMap = new Map();
   const renamed = folders.map((name, index) => {
     const suffix = name.slice(15);
@@ -160,7 +164,7 @@ function main() {
         if (format === 'legacy') {
           normalizeLegacyOut(outDir);
         } else {
-          normalizeV1Out(outDir);
+          normalizeV1Out(outDir, fixture.steps.map((step) => step.name));
         }
         const target = join(dir, format);
         rmSync(target, { recursive: true, force: true });

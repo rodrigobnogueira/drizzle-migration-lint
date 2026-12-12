@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { UsageError } from './errors';
-import { RULE_IDS } from './rules';
+import { META_RULE_IDS, RULE_IDS } from './rules';
+
+const EXPLAINABLE: ReadonlySet<string> = new Set([...RULE_IDS, ...META_RULE_IDS]);
 
 /** docs/rules.md ships alongside dist/ in the package (see package.json files). */
 const RULES_DOC = join(__dirname, '..', 'docs', 'rules.md');
@@ -13,8 +15,8 @@ export function explainRule(rule: string | undefined, docPath: string = RULES_DO
   if (rule === undefined) {
     throw new UsageError('usage: drizzle-migration-lint explain <rule-id>');
   }
-  if (!RULE_IDS.has(rule)) {
-    throw new UsageError(`unknown rule "${rule}". Known rules: ${[...RULE_IDS].sort().join(', ')}`);
+  if (!EXPLAINABLE.has(rule)) {
+    throw new UsageError(`unknown rule "${rule}". Known rules: ${[...EXPLAINABLE].sort().join(', ')}`);
   }
   const doc = readFileSync(docPath, 'utf8');
   const heading = `## ${rule}`;

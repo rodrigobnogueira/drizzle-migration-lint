@@ -64,6 +64,21 @@ test('malformed or non-object config is a usage error', () => {
   }
 });
 
+test('requireSuppressionReason must be a boolean', () => {
+  const bad = tempTree({ '.drizzle-migration-lint.json': '{ "requireSuppressionReason": "yes" }' });
+  try {
+    assert.throws(() => loadConfig(bad.dir), /"requireSuppressionReason" must be true or false/);
+  } finally {
+    bad.cleanup();
+  }
+  const good = tempTree({ '.drizzle-migration-lint.json': '{ "requireSuppressionReason": true }' });
+  try {
+    assert.equal(loadConfig(good.dir).config.requireSuppressionReason, true);
+  } finally {
+    good.cleanup();
+  }
+});
+
 test('resolveLocation: config dir and dialect sit between flags and drizzle.config', () => {
   const fromConfig = resolveLocation('/root', undefined, undefined, { dir: 'cfg/migrations', dialect: 'postgres' });
   assert.equal(fromConfig.dir, join('/root', 'cfg/migrations'));

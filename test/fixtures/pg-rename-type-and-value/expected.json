@@ -1,0 +1,26 @@
+{
+  "legacy": {
+    "findings": [
+      {
+        "rule": "rename-enum-value",
+        "line": 1
+      },
+      {
+        "rule": "rename-type",
+        "line": 2
+      }
+    ]
+  },
+  "v1": {
+    "findings": [
+      {
+        "rule": "rename-enum-value",
+        "line": 1
+      },
+      {
+        "rule": "rename-type",
+        "line": 2
+      }
+    ]
+  }
+}

@@ -34,7 +34,17 @@ export type RuleId =
   | 'rename-column'
   | 'rename-table'
   | 'recreate-cascade-data-loss'
-  | 'truncate-in-migration';
+  | 'truncate-in-migration'
+  | 'drop-index'
+  | 'drop-constraint'
+  | 'drop-type'
+  | 'rename-type'
+  | 'rename-enum-value'
+  | 'update-without-where'
+  | 'delete-without-where'
+  /** Not a rule over the SQL: reported for a suppression comment without a
+   * reason when `requireSuppressionReason` is on. */
+  | 'suppression-missing-reason';
 
 export interface SqlStatement {
   text: string;

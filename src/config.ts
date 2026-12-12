@@ -16,6 +16,9 @@ export interface DmlConfig {
   /** Opt-in live Postgres introspection: suppress lock/rewrite findings on
    * tables at or below `threshold` (bytes, or "16MB"/"1GB"). Off by default. */
   introspect?: { url?: string; threshold?: string | number };
+  /** A suppression comment without a reason is not applied and is reported as
+   * `suppression-missing-reason`. Off by default. */
+  requireSuppressionReason?: boolean;
 }
 
 export const CONFIG_BASENAME = '.drizzle-migration-lint.json';
@@ -49,6 +52,10 @@ export function parseConfigFile(path: string): DmlConfig {
   }
   if (!isRecord(parsed)) {
     throw new UsageError(`${path} must contain a JSON object`);
+  }
+  const requireReason = parsed.requireSuppressionReason;
+  if (requireReason !== undefined && typeof requireReason !== 'boolean') {
+    throw new UsageError(`${path}: "requireSuppressionReason" must be true or false`);
   }
   return parsed as DmlConfig;
 }

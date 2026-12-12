@@ -7,7 +7,7 @@ import type { PgStatement } from './pg/nodes';
 import { extractPgStatements } from './pg/walk';
 import { RULES, SIZE_SENSITIVE_RULES, ruleAppliesTo } from './rules';
 import { degradedPgScan } from './rules/pg/degraded';
-import { applySuppressions } from './suppressions';
+import { applySuppressions, missingReasonFinding } from './suppressions';
 import type {
   Diagnostic,
   Finding,
@@ -110,6 +110,9 @@ export interface LintOptions {
   tableSizes?: Map<string, number>;
   /** Byte threshold for `tableSizes` exemption (default 16 MiB). */
   sizeThreshold?: number;
+  /** A suppression comment without a reason is not applied, and is reported
+   * as a `suppression-missing-reason` finding. Off by default. */
+  requireSuppressionReason?: boolean;
 }
 
 /** Default size-exemption threshold: 16 MiB. A lock or rewrite on a table this
@@ -172,6 +175,7 @@ function lintMigration(
   pgParse: PgParseFn | null,
   degraded: boolean,
   diagnostics: Diagnostic[],
+  requireSuppressionReason: boolean,
 ): Finding[] {
   const newTables = computeNewTables(migration);
   const context: RuleContext = {
@@ -191,7 +195,11 @@ function lintMigration(
     findings.push(...degradedPgScan(migration, newTables));
   }
   // suppression directives are file-scoped, so resolve them per migration
-  applySuppressions(findings, migration.sql, migration.statements);
+  const rejected = applySuppressions(findings, migration.sql, migration.statements, {
+    requireReason: requireSuppressionReason,
+  });
+  // added after suppressions ran, so no directive can suppress them
+  findings.push(...rejected.map((directive) => missingReasonFinding(migration, directive)));
   return findings;
 }
 
@@ -212,7 +220,9 @@ export async function lint(set: MigrationSet, options: LintOptions = {}): Promis
   for (const migration of set.migrations) {
     // out-of-scope migrations are skipped, but their snapshots still anchor successors
     if (!options.inScope || options.inScope(migration.id)) {
-      findings.push(...lintMigration(set, migration, pgParse, degraded, diagnostics));
+      findings.push(
+        ...lintMigration(set, migration, pgParse, degraded, diagnostics, options.requireSuppressionReason === true),
+      );
     }
   }
   const finalFindings = applySeverityOverrides(findings, options.severityOverrides);
