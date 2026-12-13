@@ -20,7 +20,8 @@ export default {
   concurrency: 4,
   timeoutMS: 15000,
   incremental: true,
-  ignorePatterns: ['coverage', 'dist', 'docs', 'test/fixtures'],
+  // The tests read docs/rules.md and test/fixtures, so the sandbox keeps both.
+  ignorePatterns: ['coverage', 'dist'],
   reporters: ['clear-text', 'progress', 'html'],
   thresholds: { high: 90, low: 80, break: null },
   tempDirName: '.stryker-tmp',

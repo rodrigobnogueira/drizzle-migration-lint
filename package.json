@@ -59,7 +59,14 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "qs": "^6.15.2"
+    "qs": "^6.15.2",
+    "test-exclude": {
+      "glob": "^15.0.3",
+      "minimatch": "^11.0.13"
+    },
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.13"
+    }
   },
   "packageManager": "npm@11.21.1",
   "dependencies": {
