@@ -11,42 +11,42 @@
       "entityType": "tables"
     },
     {
+      "table": "users",
+      "name": "id",
       "type": "integer",
       "notNull": false,
       "autoincrement": true,
       "default": null,
       "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
+      "table": "users",
       "name": "email",
-      "entityType": "columns",
-      "table": "users"
-    },
-    {
       "type": "text",
       "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
-      "name": "name",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "table": "users",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "users",
+      "name": "users_pk",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "users_pk",
-      "table": "users",
       "entityType": "pks"
     }
   ],

@@ -57,5 +57,5 @@ npx drizzle-migration-lint check --since HEAD --fail-on warn   # nothing new sin
 cd - >/dev/null && rm -rf "$tmp" "$TARBALL"
 ```
 
-Repeat step 2 with `drizzle-kit@0.31.10` + `drizzle-orm@0.45.2` to smoke the
+Repeat step 2 with `drizzle-kit@0.31.11` + `drizzle-orm@0.45.4` to smoke the
 **legacy** journal format.

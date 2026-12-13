@@ -15,46 +15,48 @@
       "entityType": "tables"
     },
     {
+      "table": "child",
+      "name": "id",
       "type": "integer",
       "notNull": false,
       "autoincrement": true,
       "default": null,
       "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "child"
+      "entityType": "columns"
     },
     {
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
+      "table": "child",
       "name": "parent_id",
-      "entityType": "columns",
-      "table": "child"
-    },
-    {
-      "type": "integer",
-      "notNull": false,
-      "autoincrement": true,
-      "default": null,
-      "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "parent"
-    },
-    {
       "type": "integer",
       "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
-      "name": "code",
-      "entityType": "columns",
-      "table": "parent"
+      "entityType": "columns"
     },
     {
+      "table": "parent",
+      "name": "id",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": true,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "parent",
+      "name": "code",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "child",
+      "name": "fk_child_parent_id_parent_id_fk",
       "columns": [
         "parent_id"
       ],
@@ -65,26 +67,24 @@
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
-      "name": "fk_child_parent_id_parent_id_fk",
-      "entityType": "fks",
-      "table": "child"
+      "entityType": "fks"
     },
     {
+      "table": "child",
+      "name": "child_pk",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "child_pk",
-      "table": "child",
       "entityType": "pks"
     },
     {
+      "table": "parent",
+      "name": "parent_pk",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "parent_pk",
-      "table": "parent",
       "entityType": "pks"
     }
   ],
