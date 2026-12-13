@@ -1,53 +1,39 @@
 {
-  "version": "8",
+  "type": "diff",
+  "version": "10",
   "dialect": "postgres",
   "id": "00000000-0000-4000-8000-000000000001",
   "prevIds": [
     "00000000-0000-4000-8000-000000000000"
   ],
-  "ddl": [
+  "footprints": [
     {
-      "isRlsEnabled": false,
-      "name": "users",
-      "entityType": "tables",
-      "schema": "public"
-    },
-    {
-      "type": "serial",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "n",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
-    },
-    {
-      "columns": [
-        "id"
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "n"
       ],
-      "nameExplicit": false,
-      "name": "users_pkey",
-      "schema": "public",
-      "table": "users",
-      "entityType": "pks"
+      "writes": [
+        "s|colprop|public.users.n.type",
+        "s|colprop|public.users.n.default"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.n"
+      ],
+      "sqlHash": "c2b6167e1462e84a"
     }
   ],
-  "renames": []
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"users\",\"n\"]",
+      "set": {
+        "type": "bigint"
+      }
+    }
+  ]
 }

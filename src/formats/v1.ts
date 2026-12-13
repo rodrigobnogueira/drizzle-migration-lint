@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { UsageError } from '../errors';
-import { normalizeV1Snapshot, v1SnapshotDialect } from '../snapshot';
+import { normalizeV1DiffSnapshot, normalizeV1Snapshot, v1SnapshotDialect } from '../snapshot';
+import { createV1Reconstructor, isV1DiffSnapshot, type Reconstruction } from '../snapshot-deltas';
 import { splitStatements } from '../splitter';
 import type { Diagnostic, Dialect, Migration, MigrationSet, NormalizedTable, Snapshot } from '../types';
 import { V1_FOLDER } from './detect';
@@ -12,7 +13,14 @@ interface V1Folder {
   snapshot: Snapshot | null;
 }
 
-function readFolders(dir: string, diagnostics: Diagnostic[]): V1Folder[] {
+interface RawFolder {
+  name: string;
+  sql: string;
+  /** parsed snapshot.json, or undefined when missing/unreadable */
+  raw: unknown;
+}
+
+function readRawFolders(dir: string, diagnostics: Diagnostic[]): RawFolder[] {
   const names = readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && V1_FOLDER.test(entry.name))
     .map((entry) => entry.name)
@@ -29,17 +37,9 @@ function readFolders(dir: string, diagnostics: Diagnostic[]): V1Folder[] {
         migration: name,
       });
     }
-    let snapshot: Snapshot | null = null;
+    let raw: unknown;
     try {
-      const raw: unknown = JSON.parse(readFileSync(join(dir, name, 'snapshot.json'), 'utf8'));
-      snapshot = normalizeV1Snapshot(raw);
-      if (!snapshot) {
-        diagnostics.push({
-          code: 'unknown-snapshot-version',
-          message: `${name}/snapshot.json has an unrecognized shape; structural analysis is disabled for this migration`,
-          migration: name,
-        });
-      }
+      raw = JSON.parse(readFileSync(join(dir, name, 'snapshot.json'), 'utf8'));
     } catch {
       diagnostics.push({
         code: 'missing-snapshot',
@@ -47,8 +47,61 @@ function readFolders(dir: string, diagnostics: Diagnostic[]): V1Folder[] {
         migration: name,
       });
     }
-    return { name, sql, snapshot };
+    return { name, sql, raw };
   });
+}
+
+/** Normalizes one folder's snapshot. A pg `type: "diff"` snapshot (kit
+ * rc.5+) is rebuilt from its parents' state plus its deltas. */
+function normalizeFolder(
+  folder: RawFolder,
+  reconstruct: (id: string) => Reconstruction,
+  diagnostics: Diagnostic[],
+): Snapshot | null {
+  if (folder.raw === undefined) {
+    return null; // already reported as missing-snapshot
+  }
+  if (isV1DiffSnapshot(folder.raw)) {
+    const raw = folder.raw as Record<string, unknown> & { id: string };
+    const rebuilt = reconstruct(raw.id);
+    if (rebuilt.ok) {
+      return normalizeV1DiffSnapshot(raw, rebuilt.ddl, rebuilt.renames);
+    }
+    diagnostics.push({
+      code: rebuilt.code,
+      message:
+        `${folder.name}/snapshot.json is a diff snapshot that cannot be rebuilt: ${rebuilt.reason}; ` +
+        'structural analysis is disabled for this migration',
+      migration: folder.name,
+    });
+    return null;
+  }
+  const snapshot = normalizeV1Snapshot(folder.raw);
+  if (!snapshot) {
+    diagnostics.push({
+      code: 'unknown-snapshot-version',
+      message: `${folder.name}/snapshot.json has an unrecognized shape; structural analysis is disabled for this migration`,
+      migration: folder.name,
+    });
+  }
+  return snapshot;
+}
+
+function readFolders(dir: string, diagnostics: Diagnostic[]): V1Folder[] {
+  const rawFolders = readRawFolders(dir, diagnostics);
+  const rawById = new Map<string, unknown>();
+  for (const folder of rawFolders) {
+    const id: unknown = (folder.raw as { id?: unknown } | null | undefined)?.id;
+    if (typeof id === 'string') {
+      rawById.set(id, folder.raw);
+    }
+  }
+  const reconstruct = createV1Reconstructor(rawById);
+  return rawFolders.map((folder) => ({
+    name: folder.name,
+    sql: folder.sql,
+    snapshot: normalizeFolder(folder, reconstruct, diagnostics),
+  }));
 }
 
 function detectDialect(dir: string, folders: V1Folder[], override: Dialect | undefined): Dialect {

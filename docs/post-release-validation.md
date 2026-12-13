@@ -44,7 +44,7 @@ DB=postgresql://dml:dml@127.0.0.1:55432/dml
 
 ```sh
 mkdir dml-verify && cd dml-verify && npm init -y >/dev/null
-npm i "drizzle-migration-lint@$VER" drizzle-orm@1.0.0-rc.4 drizzle-kit@1.0.0-rc.4 pg
+npm i "drizzle-migration-lint@$VER" drizzle-orm@1.0.0-rc.6 drizzle-kit@1.0.0-rc.6 pg
 BIN=./node_modules/.bin/drizzle-migration-lint
 # libpg-query must come along as the ONLY runtime dep
 node -e "console.log('dml', require('drizzle-migration-lint/package.json').version, '| libpg-query', require('libpg-query/package.json').version)"
@@ -113,7 +113,7 @@ $PSQL -q --single-transaction < migrations/*_evolve/migration.sql        # EXPEC
 ## 5. Legacy artifact format (drizzle-kit ≤ 0.31.x)
 
 Repeat steps 2–3 in a second project with
-`npm i drizzle-kit@0.31.10 drizzle-orm@0.45.2` (out dir `./drizzle`). The
+`npm i drizzle-kit@0.31.11 drizzle-orm@0.45.4` (out dir `./drizzle`). The
 layout is the journal format (`meta/_journal.json` + `NNNN_*.sql`).
 
 - [ ] Auto-detected; same rules flag on `0001_evolve` (line numbers differ from

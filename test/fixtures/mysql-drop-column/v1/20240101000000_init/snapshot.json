@@ -11,6 +11,8 @@
       "entityType": "tables"
     },
     {
+      "table": "users",
+      "name": "id",
       "type": "int",
       "notNull": true,
       "autoIncrement": true,
@@ -20,25 +22,11 @@
       "charSet": null,
       "collation": null,
       "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
-      "type": "varchar(255)",
-      "notNull": true,
-      "autoIncrement": false,
-      "default": null,
-      "onUpdateNow": false,
-      "onUpdateNowFsp": null,
-      "charSet": null,
-      "collation": null,
-      "generated": null,
+      "table": "users",
       "name": "email",
-      "entityType": "columns",
-      "table": "users"
-    },
-    {
       "type": "varchar(255)",
       "notNull": true,
       "autoIncrement": false,
@@ -48,16 +36,28 @@
       "charSet": null,
       "collation": null,
       "generated": null,
-      "name": "name",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "table": "users",
+      "name": "name",
+      "type": "varchar(255)",
+      "notNull": true,
+      "autoIncrement": false,
+      "default": null,
+      "onUpdateNow": false,
+      "onUpdateNowFsp": null,
+      "charSet": null,
+      "collation": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "users",
+      "name": "PRIMARY",
       "columns": [
         "id"
       ],
-      "name": "PRIMARY",
-      "table": "users",
       "entityType": "pks"
     }
   ],

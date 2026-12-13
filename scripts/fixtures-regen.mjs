@@ -32,12 +32,12 @@ const FIXTURES_ROOT = join(REPO_ROOT, 'test', 'fixtures');
 
 const PINS = {
   legacy: {
-    kit: process.env.DML_KIT_LEGACY_VERSION || '0.31.10',
-    orm: process.env.DML_ORM_LEGACY_VERSION || '0.45.2',
+    kit: process.env.DML_KIT_LEGACY_VERSION || '0.31.11',
+    orm: process.env.DML_ORM_LEGACY_VERSION || '0.45.4',
   },
   v1: {
-    kit: process.env.DML_KIT_V1_VERSION || '1.0.0-rc.4',
-    orm: process.env.DML_ORM_V1_VERSION || '1.0.0-rc.4',
+    kit: process.env.DML_KIT_V1_VERSION || '1.0.0-rc.6',
+    orm: process.env.DML_ORM_V1_VERSION || '1.0.0-rc.6',
   },
 };
 

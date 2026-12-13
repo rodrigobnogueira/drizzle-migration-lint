@@ -15,66 +15,82 @@
       "entityType": "tables"
     },
     {
+      "table": "posts",
+      "name": "id",
       "type": "integer",
       "notNull": false,
       "autoincrement": true,
       "default": null,
       "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "posts"
+      "entityType": "columns"
     },
     {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
+      "table": "posts",
       "name": "author_id",
-      "entityType": "columns",
-      "table": "posts"
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
+      "table": "posts",
+      "name": "title",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
-      "name": "title",
-      "entityType": "columns",
-      "table": "posts"
+      "entityType": "columns"
     },
     {
+      "table": "users",
+      "name": "id",
       "type": "integer",
       "notNull": false,
       "autoincrement": true,
       "default": null,
       "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
+      "table": "users",
       "name": "email",
-      "entityType": "columns",
-      "table": "users"
-    },
-    {
       "type": "text",
       "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
-      "name": "name",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "table": "users",
+      "name": "name",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "users",
+      "name": "users_email_idx",
+      "columns": [
+        {
+          "value": "email",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "posts",
+      "name": "fk_posts_author_id_users_id_fk",
       "columns": [
         "author_id"
       ],
@@ -85,41 +101,25 @@
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
-      "name": "fk_posts_author_id_users_id_fk",
-      "entityType": "fks",
-      "table": "posts"
+      "entityType": "fks"
     },
     {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "posts_pk",
       "table": "posts",
-      "entityType": "pks"
-    },
-    {
+      "name": "posts_pk",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "users_pk",
-      "table": "users",
       "entityType": "pks"
     },
     {
+      "table": "users",
+      "name": "users_pk",
       "columns": [
-        {
-          "value": "email",
-          "isExpression": false
-        }
+        "id"
       ],
-      "isUnique": false,
-      "where": null,
-      "origin": "manual",
-      "name": "users_email_idx",
-      "entityType": "indexes",
-      "table": "users"
+      "nameExplicit": false,
+      "entityType": "pks"
     }
   ],
   "renames": []

@@ -11,35 +11,28 @@
       "entityType": "tables"
     },
     {
+      "table": "users",
+      "name": "id",
       "type": "integer",
       "notNull": false,
       "autoincrement": true,
       "default": null,
       "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "table": "users",
+      "name": "email",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
-      "name": "email",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "users_pk",
       "table": "users",
-      "entityType": "pks"
-    },
-    {
+      "name": "users_email_idx",
       "columns": [
         {
           "value": "email",
@@ -49,9 +42,16 @@
       "isUnique": false,
       "where": null,
       "origin": "manual",
-      "name": "users_email_idx",
-      "entityType": "indexes",
-      "table": "users"
+      "entityType": "indexes"
+    },
+    {
+      "table": "users",
+      "name": "users_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
     }
   ],
   "renames": []

@@ -33,9 +33,12 @@ non-adversarial. Never imply affiliation with the Drizzle team.
   the real Postgres parser (`libpg-query`); Postgres only.
 - **Dual-format behind ONE internal model.** The legacy journal layout
   (`meta/_journal.json` + `NNNN_*.sql`; pg v7 / sqlite v6 / mysql v5 snapshots)
-  and the v1 folder layout (`<timestamp>_<name>/`; pg v8 flat-DDL snapshots with
-  a `prevIds` DAG, dialect literal `postgres`) are normalized by the format
-  readers into the same `Snapshot` / `Migration` types. **The engine and rules
+  and the v1 folder layout (`<timestamp>_<name>/`; a `prevIds` DAG, dialect
+  literal `postgres`) are normalized by the format readers into the same
+  `Snapshot` / `Migration` types. v1 pg snapshots come in two shapes: format 8
+  (every snapshot carries a flat `ddl` entity list + `renames`) and formats
+  9/10 (kit rc.5+: a `type: "base"` first snapshot with `ddl`, then
+  `type: "diff"` snapshots carrying only `deltas` against their parents). **The engine and rules
   must never branch on artifact format** — if they need to, the normalizer is
   incomplete.
 - **The new-table exemption is sacred.** Any operation on a table created in the
@@ -93,6 +96,21 @@ non-adversarial. Never imply affiliation with the Drizzle team.
   prerelease drizzle-kit dist-tags and fails on divergence — the early warning
   for an upstream format change (e.g. a new snapshot version). It is
   non-blocking (`continue-on-error`).
+- **Diff snapshots are rebuilt, never skipped.** A pg `type: "diff"` snapshot
+  is reconstructed into a full entity list by replaying `deltas` on its
+  parents' state exactly as kit does (`src/snapshot-deltas.ts` mirrors kit's
+  `reconstruct`/`applyDeltas`: first parent, then the other parents' own
+  diffs for a merge; `create`/`drop`/`alter`/`rename`; a rename moves the rows
+  that point at the renamed one). Rename hints come from the snapshot's own
+  `rename` deltas. A diff that cannot be rebuilt (missing parent, unknown op,
+  key collision) gets a diagnostic and loses structural analysis — it never
+  falls back to a guessed or partial state.
+- **One pin per artifact format, so freeze the old shapes.** Re-pinning the v1
+  regen moves every generated fixture to the newest snapshot format. Older
+  formats stay covered by the `handmade` fixtures (never regenerated, so they
+  keep their format) and by unit tests on inline JSON of each format. When a
+  pin bump changes the format, check that some committed fixture or test
+  still exercises the previous one.
 
 ## 5. Reporters, CLI, scoping
 

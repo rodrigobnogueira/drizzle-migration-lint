@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Structural analysis on drizzle-kit rc.5+ Postgres diff snapshots.
+  drizzle-kit 1.0.0-rc.5 (snapshot format 9) and rc.6 (format 10) write only
+  the first migration's snapshot in full (`type: "base"`); every later one is
+  a `type: "diff"` snapshot carrying `deltas` against its parents. These were
+  reported as `unknown-snapshot-version` and every Postgres migration after
+  the first lost its snapshot-diff rules (`drop-column`, `drop-table`, the
+  renames, ...) and the new-table exemption. Diff snapshots are now rebuilt
+  from their parents the way drizzle-kit rebuilds them, merges and renames
+  included; a diff that cannot be rebuilt (missing parent, unknown delta,
+  conflicting history) gets a `snapshot-chain-broken` or
+  `unknown-snapshot-version` diagnostic naming the cause. Format 8 snapshots
+  (rc.4 and earlier) are read as before.
+- Fixtures are now generated with drizzle-kit 1.0.0-rc.6 / drizzle-orm
+  1.0.0-rc.6 (v1 layout) and drizzle-kit 0.31.11 / drizzle-orm 0.45.4 (legacy
+  layout, no output change).
+
 ## 0.6.0 — 2026-12-12
 
 - New warn-level rules for rolling deploys, where the previous application

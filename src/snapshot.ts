@@ -197,19 +197,41 @@ function attachV1Columns(ddl: readonly unknown[], tables: Map<string, Normalized
   }
 }
 
+function v1Tables(ddl: readonly unknown[]): Map<string, NormalizedTable> {
+  const tables = collectV1Tables(ddl);
+  attachV1Columns(ddl, tables);
+  attachV1ForeignKeys(ddl, tables);
+  return tables;
+}
+
+function v1PrevIds(raw: Record<string, unknown>): string[] {
+  const prevIds = Array.isArray(raw.prevIds)
+    ? raw.prevIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  return realPrevIds(prevIds);
+}
+
 /** v1 snapshot `ddl` is a flat entity list; tables and columns are separate
- * entities linked by the column's `table` (+ `schema`) fields. */
+ * entities linked by the column's `table` (+ `schema`) fields. Covers pg
+ * format 8 (rc.4 and earlier: every snapshot carries `ddl` + `renames`), the
+ * `type: "base"` snapshot of pg formats 9/10, and the sqlite/mysql snapshots.
+ * A pg `type: "diff"` snapshot has no `ddl` — see `normalizeV1DiffSnapshot`. */
 export function normalizeV1Snapshot(raw: unknown): Snapshot | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !Array.isArray(raw.ddl)) {
     return null;
   }
-  const tables = collectV1Tables(raw.ddl);
-  attachV1Columns(raw.ddl, tables);
-  attachV1ForeignKeys(raw.ddl, tables);
-  const prevIds = Array.isArray(raw.prevIds)
-    ? raw.prevIds.filter((id): id is string => typeof id === 'string')
-    : [];
-  return { id: raw.id, prevIds: realPrevIds(prevIds), tables, renames: v1RenameHints(raw, tables) };
+  const tables = v1Tables(raw.ddl);
+  return { id: raw.id, prevIds: v1PrevIds(raw), tables, renames: v1RenameHints(raw, tables) };
+}
+
+/** A pg `type: "diff"` snapshot, given the entity list rebuilt from its
+ * deltas and the rename hints read off its `rename` deltas. */
+export function normalizeV1DiffSnapshot(
+  raw: Record<string, unknown> & { id: string },
+  ddl: readonly unknown[],
+  renames: RenameHints,
+): Snapshot {
+  return { id: raw.id, prevIds: v1PrevIds(raw), tables: v1Tables(ddl), renames };
 }
 
 /** v1 records each rename as a string `"<fromRef>-><toRef>"` where a ref is a

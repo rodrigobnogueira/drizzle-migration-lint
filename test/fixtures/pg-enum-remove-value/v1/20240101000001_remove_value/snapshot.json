@@ -1,62 +1,46 @@
 {
-  "version": "8",
+  "type": "diff",
+  "version": "10",
   "dialect": "postgres",
   "id": "00000000-0000-4000-8000-000000000001",
   "prevIds": [
     "00000000-0000-4000-8000-000000000000"
   ],
-  "ddl": [
+  "footprints": [
     {
-      "values": [
-        "active",
-        "banned"
+      "statementType": "recreate_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "status"
       ],
-      "name": "status",
-      "entityType": "enums",
-      "schema": "public"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "users",
-      "entityType": "tables",
-      "schema": "public"
-    },
-    {
-      "type": "serial",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
-    },
-    {
-      "type": "status",
-      "typeSchema": "public",
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
-    },
-    {
-      "columns": [
-        "id"
+      "writes": [
+        "s|enum|public.status",
+        "n|enum|public.status",
+        "e|enum|public.status",
+        "n|type|public.status",
+        "s|colprop|public.users.status.type",
+        "s|colprop|public.users.status.default"
       ],
-      "nameExplicit": false,
-      "name": "users_pkey",
-      "schema": "public",
-      "table": "users",
-      "entityType": "pks"
+      "reads": [
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.status"
+      ],
+      "sqlHash": "2b3dce941b5cd286"
     }
   ],
-  "renames": []
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"status\"]",
+      "set": {
+        "values": [
+          "active",
+          "banned"
+        ]
+      }
+    }
+  ]
 }

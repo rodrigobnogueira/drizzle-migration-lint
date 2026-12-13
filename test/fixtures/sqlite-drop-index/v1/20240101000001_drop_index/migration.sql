@@ -1,1 +1,1 @@
-DROP INDEX IF EXISTS `users_email_idx`;
+DROP INDEX `users_email_idx`;

@@ -15,6 +15,8 @@
       "entityType": "tables"
     },
     {
+      "table": "orgs",
+      "name": "id",
       "type": "int",
       "notNull": true,
       "autoIncrement": true,
@@ -24,11 +26,11 @@
       "charSet": null,
       "collation": null,
       "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "orgs"
+      "entityType": "columns"
     },
     {
+      "table": "users",
+      "name": "id",
       "type": "int",
       "notNull": true,
       "autoIncrement": true,
@@ -38,25 +40,11 @@
       "charSet": null,
       "collation": null,
       "generated": null,
-      "name": "id",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
-      "type": "varchar(255)",
-      "notNull": true,
-      "autoIncrement": false,
-      "default": null,
-      "onUpdateNow": false,
-      "onUpdateNowFsp": null,
-      "charSet": null,
-      "collation": null,
-      "generated": null,
+      "table": "users",
       "name": "email",
-      "entityType": "columns",
-      "table": "users"
-    },
-    {
       "type": "varchar(255)",
       "notNull": true,
       "autoIncrement": false,
@@ -66,13 +54,13 @@
       "charSet": null,
       "collation": null,
       "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "users",
       "name": "handle",
-      "entityType": "columns",
-      "table": "users"
-    },
-    {
-      "type": "int",
-      "notNull": false,
+      "type": "varchar(255)",
+      "notNull": true,
       "autoIncrement": false,
       "default": null,
       "onUpdateNow": false,
@@ -80,11 +68,11 @@
       "charSet": null,
       "collation": null,
       "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "users",
       "name": "age",
-      "entityType": "columns",
-      "table": "users"
-    },
-    {
       "type": "int",
       "notNull": false,
       "autoIncrement": false,
@@ -94,24 +82,36 @@
       "charSet": null,
       "collation": null,
       "generated": null,
-      "name": "org_id",
-      "entityType": "columns",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "table": "users",
+      "name": "org_id",
+      "type": "int",
+      "notNull": false,
+      "autoIncrement": false,
+      "default": null,
+      "onUpdateNow": false,
+      "onUpdateNowFsp": null,
+      "charSet": null,
+      "collation": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "orgs",
+      "name": "PRIMARY",
       "columns": [
         "id"
       ],
-      "name": "PRIMARY",
-      "table": "orgs",
       "entityType": "pks"
     },
     {
+      "table": "users",
+      "name": "PRIMARY",
       "columns": [
         "id"
       ],
-      "name": "PRIMARY",
-      "table": "users",
       "entityType": "pks"
     }
   ],

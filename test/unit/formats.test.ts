@@ -415,3 +415,119 @@ test('v1: no dialect anywhere and no override throws UsageError', () => {
     cleanup();
   }
 });
+
+// ---------- v1 pg base/diff snapshots (kit rc.5 format 9, rc.6+ format 10) ----------
+
+const usersTable = { isRlsEnabled: false, name: 'users', entityType: 'tables', schema: 'public' };
+const usersColumn = (name: string, extra: Record<string, unknown> = {}) => ({
+  type: 'text',
+  typeSchema: null,
+  notNull: false,
+  dimensions: 0,
+  default: null,
+  generated: null,
+  identity: null,
+  name,
+  entityType: 'columns',
+  schema: 'public',
+  table: 'users',
+  ...extra,
+});
+
+function baseJson(version: string, id: string): string {
+  return JSON.stringify({
+    type: 'base',
+    version,
+    dialect: 'postgres',
+    id,
+    prevIds: [ZERO],
+    footprints: [],
+    ddl: [usersTable, usersColumn('id', { notNull: true }), usersColumn('email')],
+  });
+}
+
+function diffJson(version: string, id: string, prevIds: string[], deltas: unknown[]): string {
+  return JSON.stringify({ type: 'diff', version, dialect: 'postgres', id, prevIds, footprints: [], deltas });
+}
+
+for (const version of ['9', '10']) {
+  test(`v1 pg format ${version}: a diff snapshot is rebuilt from its parent, renames included`, () => {
+    const { dir, cleanup } = tempTree({
+      '20240101000000_init/migration.sql': 'CREATE TABLE "users" ("id" serial, "email" text);',
+      '20240101000000_init/snapshot.json': baseJson(version, 'id0'),
+      '20240101000001_evolve/migration.sql': 'ALTER TABLE "users" RENAME COLUMN "email" TO "mail";',
+      '20240101000001_evolve/snapshot.json': diffJson(version, 'id1', ['id0'], [
+        { op: 'rename', key: 'columns\u0000["public","users","email"]', set: { name: 'mail' } },
+        { op: 'create', row: usersColumn('note') },
+        // rc.5 (format 9) index rows still carry `concurrently`; indexes are never read
+        { op: 'create', row: { name: 'users_idx', table: 'users', concurrently: false, entityType: 'indexes', schema: 'public' } },
+      ]),
+    });
+    try {
+      const set = readMigrationSet(dir);
+      assert.deepEqual(set.diagnostics, []);
+      const evolve = set.migrations[1]!;
+      assert.equal(evolve.isFirst, false);
+      assert.deepEqual([...evolve.prevSnapshot!.tables.get('users')!.columns.keys()], ['id', 'email']);
+      assert.deepEqual([...evolve.snapshot!.tables.get('users')!.columns.keys()], ['id', 'mail', 'note']);
+      assert.deepEqual(evolve.snapshot!.renames, {
+        tables: [],
+        columns: [{ table: 'users', from: 'email', to: 'mail' }],
+      });
+    } finally {
+      cleanup();
+    }
+  });
+}
+
+test('v1 pg diff snapshot whose parent is gone → snapshot-chain-broken naming the migration', () => {
+  const { dir, cleanup } = tempTree({
+    '20240101000001_evolve/migration.sql': 'SELECT 1;',
+    '20240101000001_evolve/snapshot.json': diffJson('10', 'id1', ['GHOST'], []),
+  });
+  try {
+    const set = readMigrationSet(dir);
+    assert.equal(set.diagnostics.length, 1);
+    const diag = set.diagnostics[0]!;
+    assert.equal(diag.code, 'snapshot-chain-broken');
+    assert.equal(diag.migration, '20240101000001_evolve');
+    assert.match(diag.message, /is a diff snapshot that cannot be rebuilt: parent GHOST cannot be reconstructed/);
+    assert.equal(set.migrations[0]!.snapshot, null);
+    assert.equal(set.migrations[0]!.prevSnapshot, null);
+  } finally {
+    cleanup();
+  }
+});
+
+test('v1 pg diff snapshot with an unknown delta op → unknown-snapshot-version', () => {
+  const { dir, cleanup } = tempTree({
+    '20240101000000_init/migration.sql': 'SELECT 1;',
+    '20240101000000_init/snapshot.json': baseJson('10', 'id0'),
+    '20240101000001_evolve/migration.sql': 'SELECT 2;',
+    '20240101000001_evolve/snapshot.json': diffJson('10', 'id1', ['id0'], [{ op: 'truncate', key: 'tables\u0000[]' }]),
+  });
+  try {
+    const set = readMigrationSet(dir);
+    assert.deepEqual(set.diagnostics.map((d) => [d.code, d.migration]), [
+      ['unknown-snapshot-version', '20240101000001_evolve'],
+    ]);
+    assert.match(set.diagnostics[0]!.message, /delta #0 has an unrecognized op or shape/);
+  } finally {
+    cleanup();
+  }
+});
+
+test('v1: a snapshot.json that is valid JSON but not an object → unknown-snapshot-version', () => {
+  const { dir, cleanup } = tempTree({
+    '20240101000000_init/migration.sql': 'SELECT 1;',
+    '20240101000000_init/snapshot.json': '5',
+    '20240101000001_next/migration.sql': 'SELECT 2;',
+    '20240101000001_next/snapshot.json': 'null',
+  });
+  try {
+    const set = readMigrationSet(dir, { dialect: 'postgresql' });
+    assert.deepEqual(set.diagnostics.map((d) => d.code), ['unknown-snapshot-version', 'unknown-snapshot-version']);
+  } finally {
+    cleanup();
+  }
+});

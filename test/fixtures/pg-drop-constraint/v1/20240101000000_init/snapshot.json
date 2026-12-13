@@ -1,36 +1,165 @@
 {
-  "version": "8",
+  "type": "base",
+  "version": "10",
   "dialect": "postgres",
   "id": "00000000-0000-4000-8000-000000000000",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "kids"
+      ],
+      "writes": [
+        "s|tbl|public.kids",
+        "n|tbl|public.kids",
+        "e|tbl|public.kids",
+        "n|rel|public.kids",
+        "n|type|public.kids",
+        "n|rel|public.kids_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "orgs"
+      ],
+      "writes": [
+        "s|tbl|public.orgs",
+        "n|tbl|public.orgs",
+        "e|tbl|public.orgs",
+        "n|rel|public.orgs",
+        "n|type|public.orgs",
+        "n|rel|public.orgs_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "parents"
+      ],
+      "writes": [
+        "s|tbl|public.parents",
+        "n|tbl|public.parents",
+        "e|tbl|public.parents",
+        "n|rel|public.parents",
+        "n|type|public.parents",
+        "n|rel|public.parents_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|tbl|public.users",
+        "n|tbl|public.users",
+        "e|tbl|public.users",
+        "n|rel|public.users",
+        "n|type|public.users",
+        "n|rel|public.users_pkey",
+        "n|rel|public.users_handle_uq"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "kids"
+      ],
+      "writes": [
+        "s|fk|public.kids.kids_parent_id_parents_id_fkey",
+        "n|fk|public.kids.kids_parent_id_parents_id_fkey",
+        "e|fk|public.kids.kids_parent_id_parents_id_fkey",
+        "n|con|public.kids.kids_parent_id_parents_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.kids",
+        "n|sch|public",
+        "n|tbl|public.parents",
+        "n|sch|public",
+        "n|col|public.kids.parent_id",
+        "n|col|public.parents.id",
+        "e|uniqueness|public.parents.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "users"
+      ],
+      "writes": [
+        "s|fk|public.users.users_org_id_orgs_id_fkey",
+        "n|fk|public.users.users_org_id_orgs_id_fkey",
+        "e|fk|public.users.users_org_id_orgs_id_fkey",
+        "n|con|public.users.users_org_id_orgs_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|tbl|public.orgs",
+        "n|sch|public",
+        "n|col|public.users.org_id",
+        "n|col|public.orgs.id",
+        "e|uniqueness|public.orgs.id"
+      ]
+    }
+  ],
   "ddl": [
     {
-      "isRlsEnabled": false,
+      "schema": "public",
       "name": "kids",
-      "entityType": "tables",
-      "schema": "public"
+      "isRlsEnabled": false,
+      "entityType": "tables"
     },
     {
-      "isRlsEnabled": false,
+      "schema": "public",
       "name": "orgs",
-      "entityType": "tables",
-      "schema": "public"
+      "isRlsEnabled": false,
+      "entityType": "tables"
     },
     {
-      "isRlsEnabled": false,
+      "schema": "public",
       "name": "parents",
-      "entityType": "tables",
-      "schema": "public"
-    },
-    {
       "isRlsEnabled": false,
-      "name": "users",
-      "entityType": "tables",
-      "schema": "public"
+      "entityType": "tables"
     },
     {
+      "schema": "public",
+      "name": "users",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "table": "kids",
+      "name": "id",
       "type": "serial",
       "typeSchema": null,
       "notNull": true,
@@ -38,12 +167,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "kids"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "kids",
+      "name": "parent_id",
       "type": "integer",
       "typeSchema": null,
       "notNull": false,
@@ -51,12 +180,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "parent_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "kids"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "orgs",
+      "name": "id",
       "type": "serial",
       "typeSchema": null,
       "notNull": true,
@@ -64,12 +193,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "orgs"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "parents",
+      "name": "id",
       "type": "serial",
       "typeSchema": null,
       "notNull": true,
@@ -77,12 +206,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "parents"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "id",
       "type": "serial",
       "typeSchema": null,
       "notNull": true,
@@ -90,12 +219,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "handle",
       "type": "text",
       "typeSchema": null,
       "notNull": true,
@@ -103,25 +232,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "handle",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
+      "entityType": "columns"
     },
     {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
+      "schema": "public",
+      "table": "users",
       "name": "age",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
-    },
-    {
       "type": "integer",
       "typeSchema": null,
       "notNull": false,
@@ -129,12 +245,25 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "org_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "users"
+      "entityType": "columns"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "org_id",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "kids",
+      "name": "kids_parent_id_parents_id_fkey",
       "nameExplicit": false,
       "columns": [
         "parent_id"
@@ -146,12 +275,12 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
-      "name": "kids_parent_id_parents_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "kids"
+      "entityType": "fks"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "users_org_id_orgs_id_fkey",
       "nameExplicit": false,
       "columns": [
         "org_id"
@@ -163,69 +292,65 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
-      "name": "users_org_id_orgs_id_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "users"
+      "entityType": "fks"
     },
     {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "kids_pkey",
       "schema": "public",
       "table": "kids",
-      "entityType": "pks"
-    },
-    {
+      "name": "kids_pkey",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "orgs_pkey",
+      "entityType": "pks"
+    },
+    {
       "schema": "public",
       "table": "orgs",
-      "entityType": "pks"
-    },
-    {
+      "name": "orgs_pkey",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "parents_pkey",
+      "entityType": "pks"
+    },
+    {
       "schema": "public",
       "table": "parents",
-      "entityType": "pks"
-    },
-    {
+      "name": "parents_pkey",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "users_pkey",
-      "schema": "public",
-      "table": "users",
       "entityType": "pks"
     },
     {
+      "schema": "public",
+      "table": "users",
+      "name": "users_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "users",
+      "name": "users_handle_uq",
       "nameExplicit": true,
       "columns": [
         "handle"
       ],
       "nullsNotDistinct": false,
-      "name": "users_handle_uq",
-      "entityType": "uniques",
-      "schema": "public",
-      "table": "users"
+      "entityType": "uniques"
     },
     {
-      "value": "\"age\" > 0",
-      "name": "users_age_ck",
-      "entityType": "checks",
       "schema": "public",
-      "table": "users"
+      "table": "users",
+      "name": "users_age_ck",
+      "value": "\"age\" > 0",
+      "entityType": "checks"
     }
-  ],
-  "renames": []
+  ]
 }
